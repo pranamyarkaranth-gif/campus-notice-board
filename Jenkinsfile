@@ -7,19 +7,25 @@ pipeline {
     }
 
     stages {
-        stage('Checkout SCM') {
+        stage('1. Checkout Code') {
             steps {
                 checkout scm
             }
         }
 
-        stage('Build Docker Image') {
+        stage('2. Verify Python App') {
+            steps {
+                bat 'python -m py_compile app.py'
+            }
+        }
+
+        stage('3. Build Docker Image') {
             steps {
                 bat 'docker build -t campus-notice-board:latest .'
             }
         }
 
-        stage('Deploy to Kubernetes') {
+        stage('4. Deploy to Kubernetes') {
             steps {
                 bat 'kubectl apply -f k8s/deployment.yml'
                 bat 'kubectl apply -f k8s/service.yml'
@@ -27,22 +33,21 @@ pipeline {
                 bat 'kubectl rollout status deployment/notice-board'
             }
         }
+
+        stage('5. Verify Running Pods') {
+            steps {
+                bat 'kubectl get pods'
+                bat 'kubectl get svc'
+            }
+        }
     }
 
     post {
         success {
-            slackSend(
-                channel: '#devops-alerts',
-                color: 'good',
-                message: "SUCCESS: Campus Notice Board build #${env.BUILD_NUMBER} deployed to Kubernetes!"
-            )
+            echo "SUCCESS: Campus Notice Board build #${env.BUILD_NUMBER} deployed to Kubernetes!"
         }
         failure {
-            slackSend(
-                channel: '#devops-alerts',
-                color: 'danger',
-                message: "FAILURE: Campus Notice Board build #${env.BUILD_NUMBER} failed. Check Jenkins logs."
-            )
+            echo "FAILURE: Campus Notice Board build #${env.BUILD_NUMBER} failed. Check Jenkins logs."
         }
     }
 }
