@@ -1236,22 +1236,30 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <div>
         {% for rej in rejected_events %}
         <div
-          class="rejected-card {{ 'own-rejection' if identity_usn and identity_usn|upper == rej.coordinator_usn else '' }}"
-          data-coordinator-usn="{{ rej.coordinator_usn }}"
+          class="rejected-card {{ 'own-rejection' if identity_usn and identity_usn|trim|upper == rej.coordinator_usn|trim|upper else '' }}"
+          data-coordinator-usn="{{ rej.coordinator_usn|trim|upper }}"
         >
           <div>
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem;">
               <span class="status-tag status-urgent">Rejected</span>
               <strong>{{ rej.title }}</strong>
               <code style="color: var(--accent);">{{ rej.coordinator_usn }}</code>
-              <span style="font-size: 0.82rem; color: var(--muted);">({{ rej.coordinator_name }})</span>
-              <span class="badge badge-role-student own-tag {{ 'hidden' if not (identity_usn and identity_usn|upper == rej.coordinator_usn) else '' }}">Your Proposal</span>
+              <span style="font-size: 0.82rem; color: var(--muted);">Student: {{ rej.coordinator_name }}</span>
+              <span style="font-size: 0.82rem; color: var(--amber);">Teacher ID: <code>{{ rej.rejected_by }}</code></span>
+              <span class="badge badge-role-student own-tag {{ 'hidden' if not (identity_usn and identity_usn|trim|upper == rej.coordinator_usn|trim|upper) else '' }}">Your Proposal</span>
             </div>
             <p style="font-size: 0.9rem; color: #fecdd3;">{{ rej.message }}</p>
           </div>
-          <form action="/delete-rejected/{{ rej.id }}" method="POST" class="student-dismiss-form">
+          <form action="/delete-rejected/{{ rej.id }}" method="POST" class="student-dismiss-form action-row">
             <input type="hidden" name="role" value="student" />
-            <input type="hidden" name="usn" class="sync-student-usn" value="{{ identity_usn }}" />
+            <input
+              type="text"
+              name="usn"
+              class="reason-input dismiss-usn-input sync-student-usn"
+              value="{{ identity_usn }}"
+              placeholder="Confirm VVCE USN"
+              aria-label="Confirm student USN to dismiss"
+            />
             <button type="submit" class="btn-danger-sm">Delete / Dismiss</button>
           </form>
         </div>
@@ -1574,12 +1582,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
       document.querySelectorAll(".student-dismiss-form").forEach((form) => {
         form.addEventListener("submit", (e) => {
-          syncFieldGroup(".sync-student-usn", identityUsn.value);
-          const usnVal = (identityUsn.value || "").trim();
-          if (!isValidUsn(usnVal)) {
+          const inlineUsnInput = form.querySelector('input[name="usn"]');
+          const inlineVal = inlineUsnInput ? (inlineUsnInput.value || "").trim() : "";
+          const topVal = (identityUsn.value || "").trim();
+          const finalUsn = inlineVal || topVal;
+
+          if (inlineUsnInput) {
+            inlineUsnInput.value = finalUsn;
+          }
+          if (!isValidUsn(finalUsn)) {
             e.preventDefault();
-            alert("Enter your VVCE USN in the top Student USN field to delete your rejected proposal.");
-            identityUsn.focus();
+            alert("Enter your VVCE USN (in the card input or top Student USN field) to delete your rejected proposal.");
+            (inlineUsnInput || identityUsn).focus();
           }
         });
       });
@@ -2124,8 +2138,9 @@ def delete_rejected(req_id):
     with DATA_LOCK:
         for idx, item in enumerate(rejected_events):
             if str(item["id"]) == str(req_id):
-                if item["coordinator_usn"] != usn:
-                    mismatch_usn = item["coordinator_usn"]
+                stored_usn = (item.get("coordinator_usn") or "").strip().upper()
+                if stored_usn != usn:
+                    mismatch_usn = stored_usn
                     break
                 target = rejected_events.pop(idx)
                 break
