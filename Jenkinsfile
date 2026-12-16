@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        PATH+DOCKER = "C:\\Users\\Pranamya R\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin"
+        PATH = "C:\\Users\\Pranamya R\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
         KUBECONFIG = "C:\\Users\\Pranamya R\\.kube\\config"
     }
 
