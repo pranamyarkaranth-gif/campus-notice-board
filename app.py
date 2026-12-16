@@ -16,7 +16,7 @@ CATEGORY_META = {
     "Placement": {"status": "Career", "status_class": "status-urgent"},
 }
 
-EVENTS = [
+events = [
     {
         "id": 1,
         "title": "24-Hour Campus Hackathon",
@@ -78,22 +78,24 @@ EVENTS = [
         "posted_by": "Student Affairs (EMP115)",
     },
 ]
+EVENTS = events
 NEXT_EVENT_ID = 6
 
 pending_events = []
+rejected_events = []
 NEXT_REQUEST_ID = 1
 
 REGISTRATIONS = [
     {
         "student_name": "Aarav Sharma",
-        "usn": "4VV22IS001",
+        "usn": "VVCE22IS001",
         "event": "24-Hour Campus Hackathon",
         "pod": socket.gethostname(),
         "registered_at": "09:30 AM",
     },
     {
         "student_name": "Diya Nair",
-        "usn": "4VV22IS019",
+        "usn": "VVCE22IS019",
         "event": "Cloud & DevOps Bootcamp",
         "pod": socket.gethostname(),
         "registered_at": "10:15 AM",
@@ -300,6 +302,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 0.9rem;
+    }
+
+    .id-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    .id-hint.invalid {
+      color: var(--rose);
+      font-weight: 600;
     }
 
     .flash-banner {
@@ -557,6 +570,22 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       display: flex;
       gap: 0.5rem;
       flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .reason-input {
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.34rem 0.6rem;
+      font-size: 0.8rem;
+      width: 170px;
+      outline: none;
+    }
+
+    .reason-input:focus {
+      border-color: var(--rose);
     }
 
     .empty-state {
@@ -765,6 +794,24 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       background: rgba(255, 255, 255, 0.03);
     }
 
+    .rejected-card {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(251, 113, 133, 0.35);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.9rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .rejected-card.own-rejection {
+      border-color: rgba(56, 189, 248, 0.65);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+
     .pod-chip {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 0.8rem;
@@ -853,25 +900,27 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>
 
         <div id="student-id-wrap" class="form-group {{ 'hidden' if active_role != 'student' else '' }}" style="margin-bottom: 0;">
-          <label for="identity-usn">Student USN</label>
+          <label for="identity-usn">Student USN (must start with VVCE)</label>
           <input
             type="text"
             id="identity-usn"
             class="form-control"
             value="{{ identity_usn }}"
-            placeholder="e.g., 4VV22IS001"
+            placeholder="e.g., VVCE22IS001"
           />
+          <div id="usn-hint" class="id-hint">Format: VVCE... (e.g., VVCE22IS001)</div>
         </div>
 
         <div id="teacher-id-wrap" class="form-group {{ 'hidden' if active_role != 'teacher' else '' }}" style="margin-bottom: 0;">
-          <label for="identity-emp-id">Teacher Employee ID (emp_id)</label>
+          <label for="identity-emp-id">Teacher Employee ID (must start with emp)</label>
           <input
             type="text"
             id="identity-emp-id"
             class="form-control"
             value="{{ identity_emp_id }}"
-            placeholder="e.g., EMP104"
+            placeholder="e.g., emp101"
           />
+          <div id="emp-hint" class="id-hint">Format: emp... (e.g., emp101)</div>
         </div>
       </div>
     </section>
@@ -931,7 +980,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <form
             action="/delete-event/{{ ev.id }}"
             method="POST"
-            class="delete-event-form teacher-auth-form {{ 'hidden' if not (active_role == 'teacher' and identity_name and identity_emp_id) else '' }}"
+            class="delete-event-form teacher-auth-form {{ 'hidden' if not (active_role == 'teacher' and identity_name and identity_emp_id.lower().startswith('emp')) else '' }}"
           >
             <input type="hidden" name="role" value="teacher" />
             <input type="hidden" name="teacher_name" class="sync-teacher-name" value="{{ identity_name }}" />
@@ -953,8 +1002,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <h3>Student Event Registration</h3>
           <span class="badge badge-role-student">Student Only</span>
         </div>
-        <p class="panel-subtitle">Select an upcoming campus event to register using your Name and USN.</p>
-        <form id="register-form" action="/register" method="POST">
+        <p class="panel-subtitle">Select an upcoming campus event to register using your Name and VVCE USN.</p>
+        <form id="register-form" class="student-auth-form" action="/register" method="POST">
           <input type="hidden" name="role" value="student" />
           <div class="form-row">
             <div class="form-group">
@@ -970,14 +1019,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               />
             </div>
             <div class="form-group">
-              <label for="reg-usn">USN</label>
+              <label for="reg-usn">USN (VVCE...)</label>
               <input
                 type="text"
                 id="reg-usn"
                 name="usn"
                 class="form-control sync-student-usn"
                 value="{{ identity_usn }}"
-                placeholder="e.g., 4VV22IS001"
+                placeholder="e.g., VVCE22IS001"
                 required
               />
             </div>
@@ -1000,8 +1049,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         <div id="propose-event-wrapper" class="proposal-subpanel {{ 'hidden' if not show_coordinator_form else '' }}">
           <h4>Propose Event for Approval</h4>
-          <p class="panel-subtitle">Proposals require Teacher approval before appearing on the live Campus Events Dashboard.</p>
-          <form id="propose-event-form" action="/propose-event" method="POST">
+          <p class="panel-subtitle">Proposals require Teacher (emp...) approval before appearing on the live Campus Events Dashboard.</p>
+          <form id="propose-event-form" class="student-auth-form" action="/propose-event" method="POST">
             <input type="hidden" name="role" value="student" />
             <input type="hidden" name="is_coordinator" value="true" />
             <input type="hidden" name="student_name" class="sync-student-name" value="{{ identity_name }}" />
@@ -1073,9 +1122,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <h3>Post New Event / Notice</h3>
           <span class="badge badge-role-student">Student Mode: Event Registration Only</span>
         </div>
-        <p class="panel-subtitle">Only faculty members with a valid Employee ID can publish or delete events directly.</p>
+        <p class="panel-subtitle">Only faculty members with a valid <code>emp...</code> Employee ID can publish or delete events directly.</p>
         <div class="locked-note">
-          Switch the top role selector to <strong>Teacher</strong> and enter your Name &amp; <code>emp_id</code> to publish events, delete events, or review Student Coordinator proposals.
+          Switch the top role selector to <strong>Teacher</strong> and enter your Name &amp; <code>emp_id</code> (starting with <code>emp</code>) to publish events, delete events, or review Student Coordinator proposals.
         </div>
         <button type="button" class="btn-primary" disabled>Post Event Disabled in Student Mode</button>
       </div>
@@ -1086,7 +1135,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <span class="badge badge-role-teacher">Teacher Only</span>
         </div>
         <p class="panel-subtitle">Published events appear on the Campus Events Dashboard and Student Registration dropdown immediately.</p>
-        <form id="add-event-form" action="/add-event" method="POST">
+        <form id="add-event-form" class="teacher-auth-form" action="/add-event" method="POST">
           <input type="hidden" name="role" value="teacher" />
           <div class="form-row">
             <div class="form-group">
@@ -1102,14 +1151,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               />
             </div>
             <div class="form-group">
-              <label for="post-emp-id">Employee ID (emp_id)</label>
+              <label for="post-emp-id">Employee ID (emp...)</label>
               <input
                 type="text"
                 id="post-emp-id"
                 name="emp_id"
                 class="form-control sync-emp-id"
                 value="{{ identity_emp_id }}"
-                placeholder="e.g., EMP104"
+                placeholder="e.g., emp101"
                 required
               />
             </div>
@@ -1176,8 +1225,46 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </section>
 
     <section
+      id="student-rejected-section"
+      class="table-panel {{ 'hidden' if active_role != 'student' else '' }}"
+    >
+      <div class="table-header">
+        <h3>Proposal Status &amp; Rejection Messages</h3>
+        <span class="count-pill">Rejected Notices: {{ rejected_events|length }}</span>
+      </div>
+      {% if rejected_events %}
+      <div>
+        {% for rej in rejected_events %}
+        <div
+          class="rejected-card {{ 'own-rejection' if identity_usn and identity_usn|upper == rej.coordinator_usn else '' }}"
+          data-coordinator-usn="{{ rej.coordinator_usn }}"
+        >
+          <div>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem;">
+              <span class="status-tag status-urgent">Rejected</span>
+              <strong>{{ rej.title }}</strong>
+              <code style="color: var(--accent);">{{ rej.coordinator_usn }}</code>
+              <span style="font-size: 0.82rem; color: var(--muted);">({{ rej.coordinator_name }})</span>
+              <span class="badge badge-role-student own-tag {{ 'hidden' if not (identity_usn and identity_usn|upper == rej.coordinator_usn) else '' }}">Your Proposal</span>
+            </div>
+            <p style="font-size: 0.9rem; color: #fecdd3;">{{ rej.message }}</p>
+          </div>
+          <form action="/delete-rejected/{{ rej.id }}" method="POST" class="student-dismiss-form">
+            <input type="hidden" name="role" value="student" />
+            <input type="hidden" name="usn" class="sync-student-usn" value="{{ identity_usn }}" />
+            <button type="submit" class="btn-danger-sm">Delete / Dismiss</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p style="color: var(--muted); font-size: 0.9rem;">No rejected coordinator proposals.</p>
+      {% endif %}
+    </section>
+
+    <section
       id="pending-requests-section"
-      class="table-panel {{ 'hidden' if not (active_role == 'teacher' and identity_emp_id) else '' }}"
+      class="table-panel {{ 'hidden' if not (active_role == 'teacher' and identity_emp_id.lower().startswith('emp')) else '' }}"
     >
       <div class="table-header">
         <h3>Pending Coordinator Requests</h3>
@@ -1205,7 +1292,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 <small style="color: var(--muted);">{{ req.category }} &bull; {{ req.description }}</small>
               </td>
               <td>{{ req.coordinator_name }}</td>
-              <td><code>{{ req.usn }}</code></td>
+              <td><code>{{ req.coordinator_usn }}</code></td>
               <td>{{ req.date }}</td>
               <td>{{ req.venue }}</td>
               <td><span class="status-tag status-active">{{ req.status }}</span></td>
@@ -1217,10 +1304,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                     <input type="hidden" name="emp_id" class="sync-emp-id" value="{{ identity_emp_id }}" />
                     <button type="submit" class="btn-approve-sm">Approve</button>
                   </form>
-                  <form action="/reject-event/{{ req.req_id }}" method="POST" class="teacher-auth-form">
+                  <form action="/reject-event/{{ req.req_id }}" method="POST" class="teacher-auth-form action-row">
                     <input type="hidden" name="role" value="teacher" />
                     <input type="hidden" name="teacher_name" class="sync-teacher-name" value="{{ identity_name }}" />
                     <input type="hidden" name="emp_id" class="sync-emp-id" value="{{ identity_emp_id }}" />
+                    <input
+                      type="text"
+                      name="reason"
+                      class="reason-input"
+                      placeholder="Reason (optional)"
+                      aria-label="Rejection reason"
+                    />
                     <button type="submit" class="btn-danger-sm">Reject</button>
                   </form>
                 </div>
@@ -1284,15 +1378,26 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const lockedPostCard = document.getElementById("post-event-locked-card");
       const teacherSection = document.getElementById("teacher-post-section");
       const pendingSection = document.getElementById("pending-requests-section");
+      const rejectedSection = document.getElementById("student-rejected-section");
       const deleteForms = document.querySelectorAll(".delete-event-form");
 
       const identityName = document.getElementById("identity-name");
       const identityUsn = document.getElementById("identity-usn");
       const identityEmpId = document.getElementById("identity-emp-id");
+      const usnHint = document.getElementById("usn-hint");
+      const empHint = document.getElementById("emp-hint");
       const coordinatorToggle = document.getElementById("coordinator-toggle");
       const proposeWrapper = document.getElementById("propose-event-wrapper");
 
       let currentRole = "{{ active_role }}";
+
+      function isValidUsn(val) {
+        return /^vvce/i.test((val || "").trim());
+      }
+
+      function isValidEmpId(val) {
+        return /^emp/i.test((val || "").trim());
+      }
 
       function syncFieldGroup(selector, value) {
         document.querySelectorAll(selector).forEach((el) => {
@@ -1302,17 +1407,51 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         });
       }
 
-      function updateTeacherControls() {
+      function updateValidationHints() {
+        const usnVal = (identityUsn.value || "").trim();
+        if (usnVal && !isValidUsn(usnVal)) {
+          usnHint.textContent = "Invalid USN: Student USN must start with VVCE (e.g., VVCE22IS001).";
+          usnHint.classList.add("invalid");
+        } else {
+          usnHint.textContent = "Format: VVCE... (e.g., VVCE22IS001)";
+          usnHint.classList.remove("invalid");
+        }
+
+        const empVal = (identityEmpId.value || "").trim();
+        if (empVal && !isValidEmpId(empVal)) {
+          empHint.textContent = "Invalid Employee ID: emp_id must start with emp (e.g., emp101).";
+          empHint.classList.add("invalid");
+        } else {
+          empHint.textContent = "Format: emp... (e.g., emp101)";
+          empHint.classList.remove("invalid");
+        }
+
+        const upperUsn = usnVal.toUpperCase();
+        document.querySelectorAll(".rejected-card").forEach((card) => {
+          const isOwn = Boolean(upperUsn) && card.dataset.coordinatorUsn === upperUsn;
+          card.classList.toggle("own-rejection", isOwn);
+          const tag = card.querySelector(".own-tag");
+          if (tag) {
+            tag.classList.toggle("hidden", !isOwn);
+          }
+        });
+      }
+
+      function updateRoleVisibility() {
         const isTeacher = currentRole === "teacher";
         const hasName = (identityName.value || "").trim().length > 0;
-        const hasEmpId = (identityEmpId.value || "").trim().length > 0;
+        const validEmp = isValidEmpId(identityEmpId.value);
 
         deleteForms.forEach((form) => {
-          form.classList.toggle("hidden", !(isTeacher && hasName && hasEmpId));
+          form.classList.toggle("hidden", !(isTeacher && hasName && validEmp));
         });
         if (pendingSection) {
-          pendingSection.classList.toggle("hidden", !(isTeacher && hasEmpId));
+          pendingSection.classList.toggle("hidden", !(isTeacher && validEmp));
         }
+        if (rejectedSection) {
+          rejectedSection.classList.toggle("hidden", isTeacher);
+        }
+        updateValidationHints();
       }
 
       function setRole(role) {
@@ -1332,7 +1471,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         lockedPostCard.classList.toggle("hidden", !isStudent);
         teacherSection.classList.toggle("hidden", isStudent);
 
-        updateTeacherControls();
+        updateRoleVisibility();
       }
 
       studentBtn.addEventListener("click", () => setRole("student"));
@@ -1341,16 +1480,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       identityName.addEventListener("input", () => {
         syncFieldGroup(".sync-student-name", identityName.value);
         syncFieldGroup(".sync-teacher-name", identityName.value);
-        updateTeacherControls();
+        updateRoleVisibility();
       });
 
       identityUsn.addEventListener("input", () => {
         syncFieldGroup(".sync-student-usn", identityUsn.value);
+        updateValidationHints();
       });
 
       identityEmpId.addEventListener("input", () => {
         syncFieldGroup(".sync-emp-id", identityEmpId.value);
-        updateTeacherControls();
+        updateRoleVisibility();
       });
 
       document.querySelectorAll(".sync-student-name").forEach((el) => {
@@ -1358,7 +1498,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           identityName.value = el.value;
           syncFieldGroup(".sync-student-name", el.value);
           syncFieldGroup(".sync-teacher-name", el.value);
-          updateTeacherControls();
+          updateRoleVisibility();
         });
       });
 
@@ -1367,7 +1507,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           identityName.value = el.value;
           syncFieldGroup(".sync-teacher-name", el.value);
           syncFieldGroup(".sync-student-name", el.value);
-          updateTeacherControls();
+          updateRoleVisibility();
         });
       });
 
@@ -1375,6 +1515,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         el.addEventListener("input", () => {
           identityUsn.value = el.value;
           syncFieldGroup(".sync-student-usn", el.value);
+          updateValidationHints();
         });
       });
 
@@ -1382,33 +1523,66 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         el.addEventListener("input", () => {
           identityEmpId.value = el.value;
           syncFieldGroup(".sync-emp-id", el.value);
-          updateTeacherControls();
+          updateRoleVisibility();
         });
       });
 
       document.querySelectorAll(".teacher-auth-form").forEach((form) => {
-        form.addEventListener("submit", () => {
-          syncFieldGroup(".sync-teacher-name", identityName.value);
-          syncFieldGroup(".sync-emp-id", identityEmpId.value);
+        form.addEventListener("submit", (e) => {
+          const nameInput = form.querySelector('input[name="teacher_name"]');
+          const empInput = form.querySelector('input[name="emp_id"]');
+          if (!nameInput || !(nameInput.value || "").trim()) {
+            syncFieldGroup(".sync-teacher-name", identityName.value);
+          }
+          if (!empInput || !(empInput.value || "").trim()) {
+            syncFieldGroup(".sync-emp-id", identityEmpId.value);
+          }
+          const empVal = empInput ? empInput.value : identityEmpId.value;
+          if (!isValidEmpId(empVal)) {
+            e.preventDefault();
+            alert("Teacher Employee ID (emp_id) must start with 'emp' (e.g., emp101).");
+            identityEmpId.focus();
+          }
         });
       });
 
-      const proposeForm = document.getElementById("propose-event-form");
-      if (proposeForm) {
-        proposeForm.addEventListener("submit", (e) => {
-          syncFieldGroup(".sync-student-name", identityName.value);
-          syncFieldGroup(".sync-student-usn", identityUsn.value);
-          if (!(identityName.value || "").trim() || !(identityUsn.value || "").trim()) {
+      document.querySelectorAll(".student-auth-form").forEach((form) => {
+        form.addEventListener("submit", (e) => {
+          const nameInput = form.querySelector('input[name="student_name"]');
+          const usnInput = form.querySelector('input[name="usn"]');
+          if (!nameInput || !(nameInput.value || "").trim()) {
+            syncFieldGroup(".sync-student-name", identityName.value);
+          }
+          if (!usnInput || !(usnInput.value || "").trim()) {
+            syncFieldGroup(".sync-student-usn", identityUsn.value);
+          }
+          const nameVal = (nameInput ? nameInput.value : identityName.value || "").trim();
+          const usnVal = (usnInput ? usnInput.value : identityUsn.value || "").trim();
+          if (!nameVal) {
             e.preventDefault();
-            alert("Please enter both your Full Name and Student USN in the identity bar before submitting a proposal.");
-            if (!(identityName.value || "").trim()) {
-              identityName.focus();
-            } else {
-              identityUsn.focus();
-            }
+            alert("Please enter your Full Name before submitting.");
+            identityName.focus();
+            return;
+          }
+          if (!isValidUsn(usnVal)) {
+            e.preventDefault();
+            alert("Invalid USN: Student USN must start with 'VVCE' (e.g., VVCE22IS001).");
+            (usnInput && usnInput.type !== "hidden" ? usnInput : identityUsn).focus();
           }
         });
-      }
+      });
+
+      document.querySelectorAll(".student-dismiss-form").forEach((form) => {
+        form.addEventListener("submit", (e) => {
+          syncFieldGroup(".sync-student-usn", identityUsn.value);
+          const usnVal = (identityUsn.value || "").trim();
+          if (!isValidUsn(usnVal)) {
+            e.preventDefault();
+            alert("Enter your VVCE USN in the top Student USN field to delete your rejected proposal.");
+            identityUsn.focus();
+          }
+        });
+      });
 
       if (coordinatorToggle && proposeWrapper) {
         coordinatorToggle.addEventListener("change", () => {
@@ -1457,7 +1631,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       });
 
       searchInput.addEventListener("input", applyFilters);
-      updateTeacherControls();
+      updateRoleVisibility();
     })();
   </script>
 </body>
@@ -1479,20 +1653,30 @@ def is_truthy(val):
     return str(val or "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def is_valid_usn(usn):
+    """Return True when Student USN starts with 'VVCE' (case-insensitive)."""
+    return bool(usn) and usn.strip().upper().startswith("VVCE")
+
+
+def is_valid_emp_id(emp_id):
+    """Return True when Teacher Employee ID starts with 'emp' (case-insensitive)."""
+    return bool(emp_id) and emp_id.strip().lower().startswith("emp")
+
+
 def validate_teacher_auth(payload):
     """Return (teacher_name, emp_id, error_response) for teacher-only actions."""
     role = (payload.get("role") or "").strip().lower()
     teacher_name = (payload.get("teacher_name") or payload.get("name") or "").strip()
-    emp_id = (payload.get("emp_id") or "").strip().upper()
+    emp_id = (payload.get("emp_id") or "").strip()
 
-    if (role and role != "teacher") or not emp_id:
+    if (role and role != "teacher") or not is_valid_emp_id(emp_id):
         return (
             teacher_name,
             emp_id,
             render_board(
                 feedback={
                     "is_error": True,
-                    "message": "Unauthorized: A valid Teacher emp_id is required for this action.",
+                    "message": "Unauthorized: Teacher emp_id must start with 'emp' (e.g., emp101).",
                 },
                 status_code=403,
                 active_role="student" if role == "student" else "teacher",
@@ -1515,14 +1699,16 @@ def render_board(
     """Render the role-based Campus Notice Board page with current state."""
     pod_name = socket.gethostname()
     with DATA_LOCK:
-        events_snapshot = list(EVENTS)
+        events_snapshot = list(events)
         pending_snapshot = list(pending_events)
+        rejected_snapshot = list(rejected_events)
         registrations_snapshot = list(REGISTRATIONS)
 
     html = render_template_string(
         HTML_TEMPLATE,
         events=events_snapshot,
         pending_events=pending_snapshot,
+        rejected_events=rejected_snapshot,
         registrations=registrations_snapshot,
         category_meta=CATEGORY_META,
         pod_name=pod_name,
@@ -1545,7 +1731,7 @@ def index():
 
 @app.route("/register", methods=["POST"])
 def register():
-    """Handle Student-only event registration with mandatory Name and USN."""
+    """Handle Student-only event registration with mandatory Name and VVCE USN."""
     payload = get_payload()
     role = (payload.get("role") or "student").strip().lower()
     student_name = (payload.get("student_name") or payload.get("name") or "").strip()
@@ -1564,12 +1750,14 @@ def register():
             identity_usn=usn,
         )
 
-    if not student_name or not usn or not event_name:
+    if not student_name or not event_name or not is_valid_usn(usn):
+        msg = (
+            "Invalid USN: Student USN must start with 'VVCE' (e.g., VVCE22IS001)."
+            if not is_valid_usn(usn)
+            else "Student registration requires a valid Name, VVCE USN, and Event selection."
+        )
         return render_board(
-            feedback={
-                "is_error": True,
-                "message": "Student registration requires a valid Name, USN, and Event selection.",
-            },
+            feedback={"is_error": True, "message": msg},
             status_code=400,
             active_role="student",
             identity_name=student_name,
@@ -1602,13 +1790,13 @@ def register():
 
 @app.route("/propose-event", methods=["POST"])
 def propose_event():
-    """Allow a Student Coordinator (with Name, USN, and flag) to submit an event for teacher approval."""
+    """Allow a Student Coordinator (with Name, VVCE USN, and flag) to submit an event proposal."""
     global NEXT_REQUEST_ID
 
     payload = get_payload()
     role = (payload.get("role") or "student").strip().lower()
     student_name = (payload.get("student_name") or payload.get("name") or "").strip()
-    usn = (payload.get("usn") or "").strip().upper()
+    usn = (payload.get("usn") or payload.get("coordinator_usn") or "").strip().upper()
     coordinator_flag = is_truthy(payload.get("is_coordinator"))
     title = (payload.get("title") or "").strip()
     category = (payload.get("category") or "Event").strip()
@@ -1640,11 +1828,24 @@ def propose_event():
             show_coordinator_form=True,
         )
 
-    if not student_name or not usn or not title or not date or not venue or not description:
+    if not is_valid_usn(usn):
         return render_board(
             feedback={
                 "is_error": True,
-                "message": "Coordinator proposal requires Name, USN, Event Title, Date, Venue, and Description.",
+                "message": "Invalid USN: Student Coordinator USN must start with 'VVCE' (e.g., VVCE22IS001).",
+            },
+            status_code=400,
+            active_role="student",
+            identity_name=student_name,
+            identity_usn=usn,
+            show_coordinator_form=True,
+        )
+
+    if not student_name or not title or not date or not venue or not description:
+        return render_board(
+            feedback={
+                "is_error": True,
+                "message": "Coordinator proposal requires Name, VVCE USN, Event Title, Date, Venue, and Description.",
             },
             status_code=400,
             active_role="student",
@@ -1667,7 +1868,7 @@ def propose_event():
             "venue": venue,
             "description": description,
             "coordinator_name": student_name,
-            "usn": usn,
+            "coordinator_usn": usn,
             "status": "Pending Teacher Approval",
         }
         pending_events.append(proposal)
@@ -1687,7 +1888,7 @@ def propose_event():
 
 @app.route("/add-event", methods=["POST"])
 def add_event():
-    """Handle Teacher-only event posting with mandatory Name and emp_id."""
+    """Handle Teacher-only event posting with mandatory Name and emp... emp_id."""
     global NEXT_EVENT_ID
 
     payload = get_payload()
@@ -1728,7 +1929,7 @@ def add_event():
             "description": description,
             "posted_by": f"{teacher_name} ({emp_id})",
         }
-        EVENTS.insert(0, new_event)
+        events.append(new_event)
 
     return render_board(
         feedback={
@@ -1744,7 +1945,7 @@ def add_event():
 
 @app.route("/delete-event/<event_id>", methods=["POST"])
 def delete_event(event_id):
-    """Delete an event from the live dashboard; authorized only for Teachers with emp_id."""
+    """Delete an event from the live dashboard; authorized only for Teachers with emp... emp_id."""
     payload = get_payload()
     teacher_name, emp_id, auth_error = validate_teacher_auth(payload)
     if auth_error:
@@ -1752,9 +1953,9 @@ def delete_event(event_id):
 
     removed = None
     with DATA_LOCK:
-        for idx, ev in enumerate(EVENTS):
+        for idx, ev in enumerate(events):
             if str(ev["id"]) == str(event_id):
-                removed = EVENTS.pop(idx)
+                removed = events.pop(idx)
                 break
 
     if not removed:
@@ -1783,7 +1984,7 @@ def delete_event(event_id):
 
 @app.route("/approve-event/<req_id>", methods=["POST"])
 def approve_event(req_id):
-    """Approve a pending Student Coordinator proposal and publish it to the live dashboard."""
+    """Approve a pending Student Coordinator proposal and append it to the live dashboard."""
     global NEXT_EVENT_ID
 
     payload = get_payload()
@@ -1798,8 +1999,7 @@ def approve_event(req_id):
                 approved = pending_events.pop(idx)
                 event_id = NEXT_EVENT_ID
                 NEXT_EVENT_ID += 1
-                EVENTS.insert(
-                    0,
+                events.append(
                     {
                         "id": event_id,
                         "title": approved["title"],
@@ -1808,10 +2008,10 @@ def approve_event(req_id):
                         "venue": approved["venue"],
                         "description": approved["description"],
                         "posted_by": (
-                            f"{approved['coordinator_name']} ({approved['usn']}) "
+                            f"{approved['coordinator_name']} ({approved['coordinator_usn']}) "
                             f"• Approved by {emp_id}"
                         ),
-                    },
+                    }
                 )
                 break
 
@@ -1841,20 +2041,33 @@ def approve_event(req_id):
 
 @app.route("/reject-event/<req_id>", methods=["POST"])
 def reject_event(req_id):
-    """Reject and remove a pending Student Coordinator proposal."""
+    """Reject a pending Student Coordinator proposal and record it in rejected_events."""
     payload = get_payload()
     teacher_name, emp_id, auth_error = validate_teacher_auth(payload)
     if auth_error:
         return auth_error
 
-    rejected = None
+    reason = (payload.get("reason") or "").strip() or "Not approved by faculty"
+    rejected_record = None
     with DATA_LOCK:
         for idx, req in enumerate(pending_events):
             if str(req["req_id"]) == str(req_id):
-                rejected = pending_events.pop(idx)
+                rejected_req = pending_events.pop(idx)
+                rejected_record = {
+                    "id": rejected_req["req_id"],
+                    "title": rejected_req["title"],
+                    "coordinator_name": rejected_req["coordinator_name"],
+                    "coordinator_usn": rejected_req["coordinator_usn"],
+                    "rejected_by": emp_id,
+                    "message": (
+                        f"Your event '{rejected_req['title']}' was rejected by "
+                        f"{emp_id}: {reason}"
+                    ),
+                }
+                rejected_events.append(rejected_record)
                 break
 
-    if not rejected:
+    if not rejected_record:
         return render_board(
             feedback={
                 "is_error": True,
@@ -1869,12 +2082,87 @@ def reject_event(req_id):
     return render_board(
         feedback={
             "is_error": False,
-            "message": f"Rejected event proposal '{rejected['title']}' ({emp_id}).",
+            "message": f"Rejected '{rejected_record['title']}' ({emp_id}): {reason}",
         },
         status_code=200,
         active_role="teacher",
         identity_name=teacher_name,
         identity_emp_id=emp_id,
+    )
+
+
+@app.route("/delete-rejected/<req_id>", methods=["POST"])
+def delete_rejected(req_id):
+    """Allow the proposing student (matching VVCE USN) to dismiss/delete a rejected proposal."""
+    payload = get_payload()
+    role = (payload.get("role") or "student").strip().lower()
+    usn = (payload.get("usn") or payload.get("coordinator_usn") or "").strip().upper()
+
+    if role != "student":
+        return render_board(
+            feedback={
+                "is_error": True,
+                "message": "Only the proposing student can dismiss a rejection notification.",
+            },
+            status_code=403,
+            active_role="teacher" if role == "teacher" else "student",
+        )
+
+    if not is_valid_usn(usn):
+        return render_board(
+            feedback={
+                "is_error": True,
+                "message": "Invalid USN: Enter your VVCE USN (e.g., VVCE22IS001) to dismiss a rejection message.",
+            },
+            status_code=400,
+            active_role="student",
+            identity_usn=usn,
+        )
+
+    target = None
+    mismatch_usn = None
+    with DATA_LOCK:
+        for idx, item in enumerate(rejected_events):
+            if str(item["id"]) == str(req_id):
+                if item["coordinator_usn"] != usn:
+                    mismatch_usn = item["coordinator_usn"]
+                    break
+                target = rejected_events.pop(idx)
+                break
+
+    if mismatch_usn is not None:
+        return render_board(
+            feedback={
+                "is_error": True,
+                "message": (
+                    f"Unauthorized: USN {usn} does not match the proposing "
+                    f"student ({mismatch_usn})."
+                ),
+            },
+            status_code=403,
+            active_role="student",
+            identity_usn=usn,
+        )
+
+    if not target:
+        return render_board(
+            feedback={
+                "is_error": True,
+                "message": f"Rejected notice '{req_id}' was not found.",
+            },
+            status_code=404,
+            active_role="student",
+            identity_usn=usn,
+        )
+
+    return render_board(
+        feedback={
+            "is_error": False,
+            "message": f"Dismissed rejection notice for '{target['title']}' ({usn}).",
+        },
+        status_code=200,
+        active_role="student",
+        identity_usn=usn,
     )
 
 
