@@ -1,13 +1,10 @@
-def runCmd(String cmd) {
-    if (isUnix()) {
-        sh cmd
-    } else {
-        bat cmd
-    }
-}
-
 pipeline {
     agent any
+
+    environment {
+        PATH = "C:\\Program Files\\Docker\\Docker\\resources\\bin;${env.PATH}"
+        KUBECONFIG = "C:\\Users\\Pranamya R\\.kube\\config"
+    }
 
     stages {
         stage('Checkout SCM') {
@@ -18,20 +15,16 @@ pipeline {
 
         stage('Build Docker Image') {
             steps {
-                script {
-                    runCmd('docker build -t campus-notice-board:latest .')
-                }
+                bat 'docker build -t campus-notice-board:latest .'
             }
         }
 
         stage('Deploy to Kubernetes') {
             steps {
-                script {
-                    runCmd('kubectl apply -f k8s/deployment.yml')
-                    runCmd('kubectl apply -f k8s/service.yml')
-                    runCmd('kubectl rollout restart deployment/notice-board')
-                    runCmd('kubectl rollout status deployment/notice-board --timeout=90s')
-                }
+                bat 'kubectl apply -f k8s/deployment.yml'
+                bat 'kubectl apply -f k8s/service.yml'
+                bat 'kubectl rollout restart deployment/notice-board'
+                bat 'kubectl rollout status deployment/notice-board'
             }
         }
     }
@@ -41,14 +34,14 @@ pipeline {
             slackSend(
                 channel: '#devops-alerts',
                 color: 'good',
-                message: "SUCCESS: Campus Notice Board deployed! Job '${env.JOB_NAME}' (#${env.BUILD_NUMBER}) - ${env.BUILD_URL}"
+                message: "SUCCESS: Campus Notice Board build #${env.BUILD_NUMBER} deployed to Kubernetes!"
             )
         }
         failure {
             slackSend(
                 channel: '#devops-alerts',
                 color: 'danger',
-                message: "FAILURE: Campus Notice Board pipeline failed! Job '${env.JOB_NAME}' (#${env.BUILD_NUMBER}) - ${env.BUILD_URL}"
+                message: "FAILURE: Campus Notice Board build #${env.BUILD_NUMBER} failed. Check Jenkins logs."
             )
         }
     }
