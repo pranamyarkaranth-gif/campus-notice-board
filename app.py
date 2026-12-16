@@ -1,8 +1,16 @@
+from contextlib import contextmanager
+import copy
 from datetime import datetime
+import json
 import os
 import socket
 import threading
 from flask import Flask, jsonify, render_template_string, request
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 app = Flask(__name__)
 
@@ -16,7 +24,7 @@ CATEGORY_META = {
     "Placement": {"status": "Career", "status_class": "status-urgent"},
 }
 
-events = [
+DEFAULT_EVENTS = [
     {
         "id": 1,
         "title": "24-Hour Campus Hackathon",
@@ -78,14 +86,8 @@ events = [
         "posted_by": "Student Affairs (EMP115)",
     },
 ]
-EVENTS = events
-NEXT_EVENT_ID = 6
 
-pending_events = []
-rejected_events = []
-NEXT_REQUEST_ID = 1
-
-REGISTRATIONS = [
+DEFAULT_REGISTRATIONS = [
     {
         "student_name": "Aarav Sharma",
         "usn": "VVCE22IS001",
@@ -101,6 +103,99 @@ REGISTRATIONS = [
         "registered_at": "10:15 AM",
     },
 ]
+
+
+def get_state_file_path():
+    """Resolve shared JSON state path, falling back to ./state.json locally."""
+    env_path = os.environ.get("STATE_FILE")
+    if env_path:
+        return env_path
+    if os.path.isdir("/app/data"):
+        return "/app/data/state.json"
+    return os.path.abspath("state.json")
+
+
+def default_state():
+    """Return initial seed state dictionary."""
+    return {
+        "events": copy.deepcopy(DEFAULT_EVENTS),
+        "registrations": copy.deepcopy(DEFAULT_REGISTRATIONS),
+        "pending_events": [],
+        "rejected_events": [],
+        "next_event_id": 6,
+        "next_request_id": 1,
+    }
+
+
+@contextmanager
+def state_file_lock(state_path):
+    """Serialize access across threads and pods via DATA_LOCK and fcntl.flock."""
+    parent_dir = os.path.dirname(os.path.abspath(state_path))
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
+    lock_path = f"{state_path}.lock"
+
+    with DATA_LOCK:
+        with open(lock_path, "a+", encoding="utf-8") as lock_file:
+            if fcntl is not None:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                if fcntl is not None:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def _read_state_unlocked(state_path):
+    """Read state JSON from disk or initialize with seed data if missing/empty."""
+    seed = default_state()
+    if os.path.exists(state_path):
+        try:
+            with open(state_path, "r", encoding="utf-8") as fh:
+                raw = fh.read().strip()
+            if raw:
+                loaded = json.loads(raw)
+                if isinstance(loaded, dict):
+                    for key, fallback in seed.items():
+                        loaded.setdefault(key, fallback)
+                    return loaded
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    _write_state_unlocked(state_path, seed)
+    return seed
+
+
+def _write_state_unlocked(state_path, state):
+    """Atomically write state JSON to disk via temp file + os.replace."""
+    parent_dir = os.path.dirname(os.path.abspath(state_path))
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
+    tmp_path = f"{state_path}.tmp.{os.getpid()}.{threading.get_ident()}"
+    with open(tmp_path, "w", encoding="utf-8") as fh:
+        json.dump(state, fh, indent=2)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp_path, state_path)
+
+
+def load_state():
+    """Load the latest shared state from disk under lock."""
+    state_path = get_state_file_path()
+    with state_file_lock(state_path):
+        return _read_state_unlocked(state_path)
+
+
+def mutate_state(mutator):
+    """Run a read-modify-write mutation atomically against the shared JSON file."""
+    state_path = get_state_file_path()
+    with state_file_lock(state_path):
+        state = _read_state_unlocked(state_path)
+        result, should_save = mutator(state)
+        if should_save:
+            _write_state_unlocked(state_path, state)
+        return state, result
+
 
 HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="en">
@@ -1709,21 +1804,18 @@ def render_board(
     identity_usn="",
     identity_emp_id="",
     show_coordinator_form=False,
+    state=None,
 ):
-    """Render the role-based Campus Notice Board page with current state."""
+    """Render the role-based Campus Notice Board page from the latest shared JSON state."""
     pod_name = socket.gethostname()
-    with DATA_LOCK:
-        events_snapshot = list(events)
-        pending_snapshot = list(pending_events)
-        rejected_snapshot = list(rejected_events)
-        registrations_snapshot = list(REGISTRATIONS)
+    snapshot = state if state is not None else load_state()
 
     html = render_template_string(
         HTML_TEMPLATE,
-        events=events_snapshot,
-        pending_events=pending_snapshot,
-        rejected_events=rejected_snapshot,
-        registrations=registrations_snapshot,
+        events=snapshot["events"],
+        pending_events=snapshot["pending_events"],
+        rejected_events=snapshot["rejected_events"],
+        registrations=snapshot["registrations"],
         category_meta=CATEGORY_META,
         pod_name=pod_name,
         version=APP_VERSION,
@@ -1739,7 +1831,7 @@ def render_board(
 
 @app.route("/")
 def index():
-    """Render the Campus Notice Board with live pod hostname and version."""
+    """Render the Campus Notice Board with live shared state, pod hostname, and version."""
     return render_board()
 
 
@@ -1787,8 +1879,11 @@ def register():
         "registered_at": datetime.now().strftime("%I:%M %p"),
     }
 
-    with DATA_LOCK:
-        REGISTRATIONS.append(entry)
+    def mutator(state):
+        state["registrations"].append(entry)
+        return entry, True
+
+    state, _ = mutate_state(mutator)
 
     return render_board(
         feedback={
@@ -1799,14 +1894,13 @@ def register():
         active_role="student",
         identity_name=student_name,
         identity_usn=usn,
+        state=state,
     )
 
 
 @app.route("/propose-event", methods=["POST"])
 def propose_event():
     """Allow a Student Coordinator (with Name, VVCE USN, and flag) to submit an event proposal."""
-    global NEXT_REQUEST_ID
-
     payload = get_payload()
     role = (payload.get("role") or "student").strip().lower()
     student_name = (payload.get("student_name") or payload.get("name") or "").strip()
@@ -1871,9 +1965,9 @@ def propose_event():
     if category not in CATEGORY_META:
         category = "Event"
 
-    with DATA_LOCK:
-        req_id = NEXT_REQUEST_ID
-        NEXT_REQUEST_ID += 1
+    def mutator(state):
+        req_id = state["next_request_id"]
+        state["next_request_id"] = req_id + 1
         proposal = {
             "req_id": req_id,
             "title": title,
@@ -1885,7 +1979,10 @@ def propose_event():
             "coordinator_usn": usn,
             "status": "Pending Teacher Approval",
         }
-        pending_events.append(proposal)
+        state["pending_events"].append(proposal)
+        return proposal, True
+
+    state, _ = mutate_state(mutator)
 
     return render_board(
         feedback={
@@ -1897,14 +1994,13 @@ def propose_event():
         identity_name=student_name,
         identity_usn=usn,
         show_coordinator_form=True,
+        state=state,
     )
 
 
 @app.route("/add-event", methods=["POST"])
 def add_event():
     """Handle Teacher-only event posting with mandatory Name and emp... emp_id."""
-    global NEXT_EVENT_ID
-
     payload = get_payload()
     teacher_name, emp_id, auth_error = validate_teacher_auth(payload)
     if auth_error:
@@ -1931,9 +2027,9 @@ def add_event():
     if category not in CATEGORY_META:
         category = "Event"
 
-    with DATA_LOCK:
-        event_id = NEXT_EVENT_ID
-        NEXT_EVENT_ID += 1
+    def mutator(state):
+        event_id = state["next_event_id"]
+        state["next_event_id"] = event_id + 1
         new_event = {
             "id": event_id,
             "title": title,
@@ -1943,7 +2039,10 @@ def add_event():
             "description": description,
             "posted_by": f"{teacher_name} ({emp_id})",
         }
-        events.append(new_event)
+        state["events"].append(new_event)
+        return new_event, True
+
+    state, _ = mutate_state(mutator)
 
     return render_board(
         feedback={
@@ -1954,6 +2053,7 @@ def add_event():
         active_role="teacher",
         identity_name=teacher_name,
         identity_emp_id=emp_id,
+        state=state,
     )
 
 
@@ -1965,12 +2065,13 @@ def delete_event(event_id):
     if auth_error:
         return auth_error
 
-    removed = None
-    with DATA_LOCK:
-        for idx, ev in enumerate(events):
+    def mutator(state):
+        for idx, ev in enumerate(state["events"]):
             if str(ev["id"]) == str(event_id):
-                removed = events.pop(idx)
-                break
+                return state["events"].pop(idx), True
+        return None, False
+
+    state, removed = mutate_state(mutator)
 
     if not removed:
         return render_board(
@@ -1982,6 +2083,7 @@ def delete_event(event_id):
             active_role="teacher",
             identity_name=teacher_name,
             identity_emp_id=emp_id,
+            state=state,
         )
 
     return render_board(
@@ -1993,27 +2095,25 @@ def delete_event(event_id):
         active_role="teacher",
         identity_name=teacher_name,
         identity_emp_id=emp_id,
+        state=state,
     )
 
 
 @app.route("/approve-event/<req_id>", methods=["POST"])
 def approve_event(req_id):
     """Approve a pending Student Coordinator proposal and append it to the live dashboard."""
-    global NEXT_EVENT_ID
-
     payload = get_payload()
     teacher_name, emp_id, auth_error = validate_teacher_auth(payload)
     if auth_error:
         return auth_error
 
-    approved = None
-    with DATA_LOCK:
-        for idx, req in enumerate(pending_events):
+    def mutator(state):
+        for idx, req in enumerate(state["pending_events"]):
             if str(req["req_id"]) == str(req_id):
-                approved = pending_events.pop(idx)
-                event_id = NEXT_EVENT_ID
-                NEXT_EVENT_ID += 1
-                events.append(
+                approved = state["pending_events"].pop(idx)
+                event_id = state["next_event_id"]
+                state["next_event_id"] = event_id + 1
+                state["events"].append(
                     {
                         "id": event_id,
                         "title": approved["title"],
@@ -2027,7 +2127,10 @@ def approve_event(req_id):
                         ),
                     }
                 )
-                break
+                return approved, True
+        return None, False
+
+    state, approved = mutate_state(mutator)
 
     if not approved:
         return render_board(
@@ -2039,6 +2142,7 @@ def approve_event(req_id):
             active_role="teacher",
             identity_name=teacher_name,
             identity_emp_id=emp_id,
+            state=state,
         )
 
     return render_board(
@@ -2050,6 +2154,7 @@ def approve_event(req_id):
         active_role="teacher",
         identity_name=teacher_name,
         identity_emp_id=emp_id,
+        state=state,
     )
 
 
@@ -2062,11 +2167,11 @@ def reject_event(req_id):
         return auth_error
 
     reason = (payload.get("reason") or "").strip() or "Not approved by faculty"
-    rejected_record = None
-    with DATA_LOCK:
-        for idx, req in enumerate(pending_events):
+
+    def mutator(state):
+        for idx, req in enumerate(state["pending_events"]):
             if str(req["req_id"]) == str(req_id):
-                rejected_req = pending_events.pop(idx)
+                rejected_req = state["pending_events"].pop(idx)
                 rejected_record = {
                     "id": rejected_req["req_id"],
                     "title": rejected_req["title"],
@@ -2078,8 +2183,11 @@ def reject_event(req_id):
                         f"{emp_id}: {reason}"
                     ),
                 }
-                rejected_events.append(rejected_record)
-                break
+                state["rejected_events"].append(rejected_record)
+                return rejected_record, True
+        return None, False
+
+    state, rejected_record = mutate_state(mutator)
 
     if not rejected_record:
         return render_board(
@@ -2091,6 +2199,7 @@ def reject_event(req_id):
             active_role="teacher",
             identity_name=teacher_name,
             identity_emp_id=emp_id,
+            state=state,
         )
 
     return render_board(
@@ -2102,6 +2211,7 @@ def reject_event(req_id):
         active_role="teacher",
         identity_name=teacher_name,
         identity_emp_id=emp_id,
+        state=state,
     )
 
 
@@ -2133,33 +2243,33 @@ def delete_rejected(req_id):
             identity_usn=usn,
         )
 
-    target = None
-    mismatch_usn = None
-    with DATA_LOCK:
-        for idx, item in enumerate(rejected_events):
+    def mutator(state):
+        for idx, item in enumerate(state["rejected_events"]):
             if str(item["id"]) == str(req_id):
                 stored_usn = (item.get("coordinator_usn") or "").strip().upper()
                 if stored_usn != usn:
-                    mismatch_usn = stored_usn
-                    break
-                target = rejected_events.pop(idx)
-                break
+                    return {"mismatch_usn": stored_usn}, False
+                return {"deleted": state["rejected_events"].pop(idx)}, True
+        return None, False
 
-    if mismatch_usn is not None:
+    state, outcome = mutate_state(mutator)
+
+    if outcome and "mismatch_usn" in outcome:
         return render_board(
             feedback={
                 "is_error": True,
                 "message": (
                     f"Unauthorized: USN {usn} does not match the proposing "
-                    f"student ({mismatch_usn})."
+                    f"student ({outcome['mismatch_usn']})."
                 ),
             },
             status_code=403,
             active_role="student",
             identity_usn=usn,
+            state=state,
         )
 
-    if not target:
+    if not outcome:
         return render_board(
             feedback={
                 "is_error": True,
@@ -2168,8 +2278,10 @@ def delete_rejected(req_id):
             status_code=404,
             active_role="student",
             identity_usn=usn,
+            state=state,
         )
 
+    target = outcome["deleted"]
     return render_board(
         feedback={
             "is_error": False,
@@ -2178,6 +2290,7 @@ def delete_rejected(req_id):
         status_code=200,
         active_role="student",
         identity_usn=usn,
+        state=state,
     )
 
 
