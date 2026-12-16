@@ -10,78 +10,82 @@ APP_VERSION = os.environ.get("APP_VERSION", "v1.0")
 DATA_LOCK = threading.Lock()
 
 CATEGORY_META = {
-    "Exam": {"status": "Urgent", "status_class": "status-urgent"},
     "Event": {"status": "Open", "status_class": "status-open"},
-    "Placement": {"status": "Active", "status_class": "status-active"},
-    "General": {"status": "Notice", "status_class": "status-info"},
+    "Workshop": {"status": "Hands-On", "status_class": "status-info"},
+    "Seminar": {"status": "Featured", "status_class": "status-active"},
+    "Placement": {"status": "Career", "status_class": "status-urgent"},
 }
 
 EVENTS = [
-    "Tech Fest Hackathon",
-    "AI Workshop",
-    "Placement Prep",
-    "Cloud Native Bootcamp",
-]
-
-NOTICES = [
     {
-        "title": "Exam Timetable",
-        "category": "Exam",
-        "date": "May 18, 2026",
-        "status": "Urgent",
-        "status_class": "status-urgent",
-        "summary": (
-            "End-semester examination schedules for B.Tech, M.Tech, and MCA "
-            "programs have been published. Verify your room allotment 48 hours prior."
-        ),
-    },
-    {
-        "title": "Tech Fest Registration",
+        "title": "24-Hour Campus Hackathon",
         "category": "Event",
-        "date": "May 25, 2026",
-        "status": "Open",
-        "status_class": "status-open",
-        "summary": (
-            "Registrations for InnovateX 2026 Hackathons, Robotics Arena, and "
-            "Cloud Native Workshops are open until midnight this Friday."
+        "date": "Dec 22",
+        "venue": "Main Auditorium",
+        "description": (
+            "Build innovative cloud, AI, and civic-tech prototypes in teams of 2-4. "
+            "Mentorship, overnight refreshments, and prizes worth ₹1,00,000."
         ),
+        "posted_by": "Faculty Coordinator (EMP101)",
     },
     {
-        "title": "Placement Drive",
+        "title": "Cloud & DevOps Bootcamp",
+        "category": "Workshop",
+        "date": "Dec 24",
+        "venue": "ISE Seminar Hall",
+        "description": (
+            "Hands-on session covering Docker containers, Kubernetes self-healing "
+            "deployments, and Jenkins CI/CD pipelines."
+        ),
+        "posted_by": "Dr. Meera Kulkarni (EMP104)",
+    },
+    {
+        "title": "AI & GenAI Tech Talk",
+        "category": "Seminar",
+        "date": "Dec 27",
+        "venue": "Auditorium",
+        "description": (
+            "Industry keynote on production LLM architectures, retrieval pipelines, "
+            "and responsible AI engineering."
+        ),
+        "posted_by": "Prof. Arvind Bhat (EMP108)",
+    },
+    {
+        "title": "Campus Placement Mock Drive",
         "category": "Placement",
-        "date": "June 02, 2026",
-        "status": "Active",
-        "status_class": "status-active",
-        "summary": (
-            "Pre-placement talks and aptitude assessments for final-year students "
-            "begin at 9:00 AM in the Main Auditorium. Carry two copies of your resume."
+        "date": "Dec 29",
+        "venue": "Placement Cell",
+        "description": (
+            "Simulated coding rounds, system design interviews, and HR panels "
+            "for pre-final and final-year students."
         ),
+        "posted_by": "Placement Office (EMP112)",
     },
     {
-        "title": "Library Hours",
-        "category": "General",
-        "date": "Effective Today",
-        "status": "Extended",
-        "status_class": "status-info",
-        "summary": (
-            "The Central Knowledge Center will remain open 24/7 during the "
-            "examination period with quiet study pods and high-speed Wi-Fi access."
+        "title": "Annual Cultural & Tech Fest",
+        "category": "Event",
+        "date": "Jan 05",
+        "venue": "Open Air Theatre",
+        "description": (
+            "Flagship inter-collegiate festival featuring robotics showcases, "
+            "project expos, and live evening performances."
         ),
+        "posted_by": "Student Affairs (EMP115)",
     },
 ]
 
 REGISTRATIONS = [
     {
         "student_name": "Aarav Sharma",
-        "usn": "1NT22CS014",
-        "event": "Tech Fest Hackathon",
+        "usn": "4VV22IS001",
+        "event": "24-Hour Campus Hackathon",
         "pod": socket.gethostname(),
         "registered_at": "09:30 AM",
     },
     {
         "student_name": "Diya Nair",
-        "usn": "1NT22CS048",
-        "event": "AI Workshop",
+        "usn": "4VV22IS019",
+        "event": "Cloud & DevOps Bootcamp",
         "pod": socket.gethostname(),
         "registered_at": "10:15 AM",
     },
@@ -92,7 +96,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Campus Notice Board | National Institute of Technology</title>
+  <title>Campus Notice Board | High-Availability Portal</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -130,7 +134,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     .container {
-      max-width: 1080px;
+      max-width: 1120px;
       margin: 0 auto;
     }
 
@@ -139,8 +143,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       backdrop-filter: blur(10px);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 1.75rem 2rem;
-      margin-bottom: 1.5rem;
+      padding: 1.6rem 2rem;
+      margin-bottom: 1.25rem;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -191,7 +195,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
-      padding: 0.45rem 0.85rem;
+      padding: 0.42rem 0.85rem;
       border-radius: 999px;
       font-size: 0.82rem;
       font-weight: 600;
@@ -211,6 +215,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
+    .badge-role-student {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .badge-role-teacher {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.4);
+    }
+
     .pulse {
       width: 8px;
       height: 8px;
@@ -226,6 +242,57 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
     }
 
+    .identity-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.15rem 1.4rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .identity-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .role-switch {
+      display: inline-flex;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.25rem;
+      gap: 0.25rem;
+    }
+
+    .role-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 0.45rem 1.05rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .role-btn.active {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #fff;
+    }
+
+    .identity-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.9rem;
+    }
+
     .flash-banner {
       padding: 0.85rem 1.15rem;
       border-radius: 12px;
@@ -233,6 +300,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       font-size: 0.92rem;
       font-weight: 500;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 1rem;
@@ -318,25 +386,28 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       max-width: 340px;
     }
 
-    .search-input {
+    .search-input,
+    .form-control {
       width: 100%;
       background: var(--input-bg);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 0.52rem 0.85rem;
-      font-size: 0.9rem;
+      padding: 0.56rem 0.82rem;
+      font-size: 0.91rem;
+      font-family: inherit;
       outline: none;
       transition: border-color 0.15s ease;
     }
 
-    .search-input:focus {
+    .search-input:focus,
+    .form-control:focus {
       border-color: var(--accent);
     }
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
       gap: 1.25rem;
       margin-bottom: 2.25rem;
     }
@@ -359,8 +430,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       border-color: #475569;
     }
 
-    .card.hidden {
-      display: none;
+    .card.hidden,
+    .hidden {
+      display: none !important;
     }
 
     .card-top {
@@ -410,25 +482,29 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     .card h3 {
-      font-size: 1.2rem;
+      font-size: 1.18rem;
       font-weight: 700;
       margin-bottom: 0.45rem;
       color: #f1f5f9;
     }
 
     .card p {
-      font-size: 0.93rem;
+      font-size: 0.92rem;
       color: #cbd5e1;
     }
 
-    .card-footer {
+    .event-meta {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.2rem;
       padding-top: 0.85rem;
       border-top: 1px solid rgba(148, 163, 184, 0.15);
-      font-size: 0.82rem;
+      font-size: 0.83rem;
       color: var(--muted);
+    }
+
+    .event-meta strong {
+      color: #e2e8f0;
     }
 
     .empty-state {
@@ -446,9 +522,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       display: block;
     }
 
-    .panels {
+    .workspace-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
       gap: 1.25rem;
       margin-bottom: 2rem;
     }
@@ -458,12 +534,25 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 1.5rem;
+      position: relative;
+    }
+
+    .panel-locked {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+      margin-bottom: 0.35rem;
     }
 
     .panel h3 {
-      font-size: 1.1rem;
+      font-size: 1.12rem;
       font-weight: 700;
-      margin-bottom: 0.3rem;
       color: #f1f5f9;
     }
 
@@ -474,7 +563,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     .form-group {
-      margin-bottom: 0.95rem;
+      margin-bottom: 0.9rem;
     }
 
     .form-group label {
@@ -482,29 +571,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       font-size: 0.82rem;
       font-weight: 600;
       color: #cbd5e1;
-      margin-bottom: 0.35rem;
+      margin-bottom: 0.32rem;
     }
 
-    .form-control {
-      width: 100%;
-      background: var(--input-bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.6rem 0.8rem;
-      font-size: 0.92rem;
-      font-family: inherit;
-      outline: none;
-      transition: border-color 0.15s ease;
-    }
-
-    .form-control:focus {
-      border-color: var(--accent);
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.8rem;
     }
 
     textarea.form-control {
       resize: vertical;
-      min-height: 88px;
+      min-height: 82px;
     }
 
     .btn-primary {
@@ -524,8 +602,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       opacity: 0.93;
     }
 
-    .btn-primary:active {
-      transform: scale(0.99);
+    .btn-primary:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    .locked-note {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 0.9rem;
     }
 
     .table-panel {
@@ -622,7 +711,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="crest">CNB</div>
         <div>
           <h1>Campus Notice Board</h1>
-          <p>Department of Computer Science &amp; Engineering &bull; Official Bulletin</p>
+          <p>Department of Information Science &amp; Engineering &bull; Campus Events &amp; Notices</p>
         </div>
       </div>
       <div class="telemetry">
@@ -634,6 +723,71 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
     </header>
 
+    <section class="identity-bar" aria-label="Role and identity switcher">
+      <div class="identity-top">
+        <div class="role-switch" role="tablist" aria-label="Select role">
+          <button
+            type="button"
+            id="role-student-btn"
+            class="role-btn {{ 'active' if active_role == 'student' else '' }}"
+            data-role="student"
+          >
+            Student
+          </button>
+          <button
+            type="button"
+            id="role-teacher-btn"
+            class="role-btn {{ 'active' if active_role == 'teacher' else '' }}"
+            data-role="teacher"
+          >
+            Teacher
+          </button>
+        </div>
+
+        <span
+          id="role-status-badge"
+          class="badge {{ 'badge-role-student' if active_role == 'student' else 'badge-role-teacher' }}"
+        >
+          {{ 'Student Mode: Event Registration Only' if active_role == 'student' else 'Teacher Mode: Can Post Events' }}
+        </span>
+      </div>
+
+      <div class="identity-fields">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label for="identity-name">Full Name</label>
+          <input
+            type="text"
+            id="identity-name"
+            class="form-control"
+            value="{{ identity_name }}"
+            placeholder="Enter your full name"
+          />
+        </div>
+
+        <div id="student-id-wrap" class="form-group {{ 'hidden' if active_role != 'student' else '' }}" style="margin-bottom: 0;">
+          <label for="identity-usn">Student USN</label>
+          <input
+            type="text"
+            id="identity-usn"
+            class="form-control"
+            value="{{ identity_usn }}"
+            placeholder="e.g., 4VV22IS001"
+          />
+        </div>
+
+        <div id="teacher-id-wrap" class="form-group {{ 'hidden' if active_role != 'teacher' else '' }}" style="margin-bottom: 0;">
+          <label for="identity-emp-id">Teacher Employee ID (emp_id)</label>
+          <input
+            type="text"
+            id="identity-emp-id"
+            class="form-control"
+            value="{{ identity_emp_id }}"
+            placeholder="e.g., EMP104"
+          />
+        </div>
+      </div>
+    </section>
+
     {% if feedback %}
     <div class="flash-banner {{ 'flash-error' if feedback.is_error else 'flash-success' }}" role="status">
       <span>{{ feedback.message }}</span>
@@ -642,130 +796,207 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     {% endif %}
 
     <div class="section-bar">
-      <h2>Active Campus Announcements</h2>
-      <span id="notice-counter">Showing {{ notices|length }} of {{ notices|length }} notices &bull; High-Availability Cluster</span>
+      <h2>Campus Events Dashboard</h2>
+      <span id="event-counter">Showing {{ events|length }} of {{ events|length }} events &bull; High-Availability Cluster</span>
     </div>
 
     <div class="toolbar">
-      <div class="filter-group" role="group" aria-label="Filter notices by category">
+      <div class="filter-group" role="group" aria-label="Filter events by category">
         <button type="button" class="filter-btn active" data-filter="All">All</button>
-        <button type="button" class="filter-btn" data-filter="Exam">Exam</button>
         <button type="button" class="filter-btn" data-filter="Event">Event</button>
+        <button type="button" class="filter-btn" data-filter="Workshop">Workshop</button>
+        <button type="button" class="filter-btn" data-filter="Seminar">Seminar</button>
         <button type="button" class="filter-btn" data-filter="Placement">Placement</button>
-        <button type="button" class="filter-btn" data-filter="General">General</button>
       </div>
       <div class="search-wrap">
         <input
           type="search"
-          id="notice-search"
+          id="event-search"
           class="search-input"
-          placeholder="Search notices by title, category, or keyword..."
-          aria-label="Search notices"
+          placeholder="Search events by title, venue, category, or date..."
+          aria-label="Search events"
         />
       </div>
     </div>
 
-    <main class="grid" id="notices-grid">
-      {% for notice in notices %}
+    <main class="grid" id="events-grid">
+      {% for ev in events %}
+      {% set meta = category_meta.get(ev.category, category_meta['Event']) %}
       <article
-        class="card notice-card"
-        data-category="{{ notice.category }}"
-        data-search="{{ (notice.title ~ ' ' ~ notice.category ~ ' ' ~ notice.status ~ ' ' ~ notice.summary)|lower }}"
+        class="card event-card"
+        data-category="{{ ev.category }}"
+        data-search="{{ (ev.title ~ ' ' ~ ev.category ~ ' ' ~ ev.date ~ ' ' ~ ev.venue ~ ' ' ~ ev.description)|lower }}"
       >
         <div>
           <div class="card-top">
-            <span class="category">{{ notice.category }}</span>
-            <span class="status-tag {{ notice.status_class }}">{{ notice.status }}</span>
+            <span class="category">{{ ev.category }}</span>
+            <span class="status-tag {{ meta.status_class }}">{{ meta.status }}</span>
           </div>
-          <h3>{{ notice.title }}</h3>
-          <p>{{ notice.summary }}</p>
+          <h3>{{ ev.title }}</h3>
+          <p>{{ ev.description }}</p>
         </div>
-        <div class="card-footer">
-          <span>Published</span>
-          <strong>{{ notice.date }}</strong>
+        <div class="event-meta">
+          <span>Date: <strong>{{ ev.date }}</strong></span>
+          <span>Venue: <strong>{{ ev.venue }}</strong></span>
         </div>
       </article>
       {% endfor %}
     </main>
 
-    <div class="empty-state" id="empty-notices">
-      No campus notices match your current filter or search query.
+    <div class="empty-state" id="empty-events">
+      No campus events match your current filter or search query.
     </div>
 
-    <section class="panels">
-      <div class="panel">
-        <h3>Event Registration</h3>
-        <p class="panel-subtitle">Register for upcoming campus tech events and placement prep sessions.</p>
-        <form action="/register" method="POST">
-          <div class="form-group">
-            <label for="student_name">Student Name</label>
-            <input
-              type="text"
-              id="student_name"
-              name="student_name"
-              class="form-control"
-              placeholder="e.g., Rohan Verma"
-              required
-            />
+    <section class="workspace-grid">
+      <div id="student-register-section" class="panel {{ 'hidden' if active_role != 'student' else '' }}">
+        <div class="panel-header">
+          <h3>Student Event Registration</h3>
+          <span class="badge badge-role-student">Student Only</span>
+        </div>
+        <p class="panel-subtitle">Select an upcoming campus event to register using your Name and USN.</p>
+        <form id="register-form" action="/register" method="POST">
+          <input type="hidden" name="role" value="student" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="reg-student-name">Student Name</label>
+              <input
+                type="text"
+                id="reg-student-name"
+                name="student_name"
+                class="form-control"
+                value="{{ identity_name }}"
+                placeholder="e.g., Rohan Verma"
+                required
+              />
+            </div>
+            <div class="form-group">
+              <label for="reg-usn">USN</label>
+              <input
+                type="text"
+                id="reg-usn"
+                name="usn"
+                class="form-control"
+                value="{{ identity_usn }}"
+                placeholder="e.g., 4VV22IS001"
+                required
+              />
+            </div>
           </div>
           <div class="form-group">
-            <label for="usn">USN</label>
-            <input
-              type="text"
-              id="usn"
-              name="usn"
-              class="form-control"
-              placeholder="e.g., 1NT22CS075"
-              required
-            />
-          </div>
-          <div class="form-group">
-            <label for="event">Select Event</label>
-            <select id="event" name="event" class="form-control" required>
+            <label for="reg-event">Choose Campus Event</label>
+            <select id="reg-event" name="event" class="form-control" required>
               {% for ev in events %}
-              <option value="{{ ev }}">{{ ev }}</option>
+              <option value="{{ ev.title }}">{{ ev.title }} ({{ ev.date }} &bull; {{ ev.venue }})</option>
               {% endfor %}
             </select>
           </div>
-          <button type="submit" class="btn-primary">Register Student</button>
+          <button type="submit" class="btn-primary">Register for Event</button>
         </form>
       </div>
 
-      <div class="panel">
-        <h3>Post a New Notice</h3>
-        <p class="panel-subtitle">Publish an announcement directly to the top of the notice board.</p>
-        <form action="/add-notice" method="POST">
-          <div class="form-group">
-            <label for="title">Title</label>
-            <input
-              type="text"
-              id="title"
-              name="title"
-              class="form-control"
-              placeholder="e.g., Cloud Lab Viva Schedule"
-              required
-            />
+      <div id="post-event-locked-card" class="panel panel-locked {{ 'hidden' if active_role != 'student' else '' }}">
+        <div class="panel-header">
+          <h3>Post New Event / Notice</h3>
+          <span class="badge badge-role-student">Student Mode: Event Registration Only</span>
+        </div>
+        <p class="panel-subtitle">Only faculty members with a valid Employee ID can publish new events.</p>
+        <div class="locked-note">
+          Switch the top role selector to <strong>Teacher</strong> and enter your Name &amp; <code>emp_id</code> to unlock event posting.
+        </div>
+        <button type="button" class="btn-primary" disabled>Post Event Disabled in Student Mode</button>
+      </div>
+
+      <div id="teacher-post-section" class="panel {{ 'hidden' if active_role != 'teacher' else '' }}">
+        <div class="panel-header">
+          <h3>Post New Event / Notice</h3>
+          <span class="badge badge-role-teacher">Teacher Only</span>
+        </div>
+        <p class="panel-subtitle">Published events appear on the Campus Events Dashboard and Student Registration dropdown immediately.</p>
+        <form id="add-event-form" action="/add-event" method="POST">
+          <input type="hidden" name="role" value="teacher" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="post-teacher-name">Teacher Name</label>
+              <input
+                type="text"
+                id="post-teacher-name"
+                name="teacher_name"
+                class="form-control"
+                value="{{ identity_name }}"
+                placeholder="e.g., Dr. Meera Kulkarni"
+                required
+              />
+            </div>
+            <div class="form-group">
+              <label for="post-emp-id">Employee ID (emp_id)</label>
+              <input
+                type="text"
+                id="post-emp-id"
+                name="emp_id"
+                class="form-control"
+                value="{{ identity_emp_id }}"
+                placeholder="e.g., EMP104"
+                required
+              />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="post-title">Event Title</label>
+              <input
+                type="text"
+                id="post-title"
+                name="title"
+                class="form-control"
+                placeholder="e.g., Kubernetes Hands-On Lab"
+                required
+              />
+            </div>
+            <div class="form-group">
+              <label for="post-category">Category</label>
+              <select id="post-category" name="category" class="form-control" required>
+                <option value="Event">Event</option>
+                <option value="Workshop">Workshop</option>
+                <option value="Seminar">Seminar</option>
+                <option value="Placement">Placement</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="post-date">Date</label>
+              <input
+                type="text"
+                id="post-date"
+                name="date"
+                class="form-control"
+                placeholder="e.g., Jan 10"
+                required
+              />
+            </div>
+            <div class="form-group">
+              <label for="post-venue">Venue</label>
+              <input
+                type="text"
+                id="post-venue"
+                name="venue"
+                class="form-control"
+                placeholder="e.g., ISE Seminar Hall"
+                required
+              />
+            </div>
           </div>
           <div class="form-group">
-            <label for="category">Category</label>
-            <select id="category" name="category" class="form-control" required>
-              <option value="Exam">Exam</option>
-              <option value="Event">Event</option>
-              <option value="Placement">Placement</option>
-              <option value="General">General</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="message">Message</label>
+            <label for="post-description">Description</label>
             <textarea
-              id="message"
-              name="message"
+              id="post-description"
+              name="description"
               class="form-control"
-              placeholder="Enter notice details, venue, or deadline..."
+              placeholder="Describe the event agenda, eligibility, or prerequisites..."
               required
             ></textarea>
           </div>
-          <button type="submit" class="btn-primary">Publish Notice</button>
+          <button type="submit" class="btn-primary">Publish Event to Dashboard</button>
         </form>
       </div>
     </section>
@@ -782,7 +1013,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               <th>#</th>
               <th>Student Name</th>
               <th>USN</th>
-              <th>Event</th>
+              <th>Event Name</th>
               <th>Handled by Pod</th>
               <th>Time</th>
             </tr>
@@ -810,11 +1041,77 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   <script>
     (function () {
+      const studentBtn = document.getElementById("role-student-btn");
+      const teacherBtn = document.getElementById("role-teacher-btn");
+      const roleBadge = document.getElementById("role-status-badge");
+      const studentIdWrap = document.getElementById("student-id-wrap");
+      const teacherIdWrap = document.getElementById("teacher-id-wrap");
+      const studentSection = document.getElementById("student-register-section");
+      const lockedPostCard = document.getElementById("post-event-locked-card");
+      const teacherSection = document.getElementById("teacher-post-section");
+
+      const identityName = document.getElementById("identity-name");
+      const identityUsn = document.getElementById("identity-usn");
+      const identityEmpId = document.getElementById("identity-emp-id");
+      const regName = document.getElementById("reg-student-name");
+      const regUsn = document.getElementById("reg-usn");
+      const postName = document.getElementById("post-teacher-name");
+      const postEmpId = document.getElementById("post-emp-id");
+
+      function setRole(role) {
+        const isStudent = role === "student";
+        studentBtn.classList.toggle("active", isStudent);
+        teacherBtn.classList.toggle("active", !isStudent);
+
+        roleBadge.textContent = isStudent
+          ? "Student Mode: Event Registration Only"
+          : "Teacher Mode: Can Post Events";
+        roleBadge.className = "badge " + (isStudent ? "badge-role-student" : "badge-role-teacher");
+
+        studentIdWrap.classList.toggle("hidden", !isStudent);
+        teacherIdWrap.classList.toggle("hidden", isStudent);
+        studentSection.classList.toggle("hidden", !isStudent);
+        lockedPostCard.classList.toggle("hidden", !isStudent);
+        teacherSection.classList.toggle("hidden", isStudent);
+      }
+
+      studentBtn.addEventListener("click", () => setRole("student"));
+      teacherBtn.addEventListener("click", () => setRole("teacher"));
+
+      // Keep top identity bar inputs and active form inputs synchronized both ways.
+      identityName.addEventListener("input", () => {
+        regName.value = identityName.value;
+        postName.value = identityName.value;
+      });
+      regName.addEventListener("input", () => {
+        identityName.value = regName.value;
+        postName.value = regName.value;
+      });
+      postName.addEventListener("input", () => {
+        identityName.value = postName.value;
+        regName.value = postName.value;
+      });
+
+      identityUsn.addEventListener("input", () => {
+        regUsn.value = identityUsn.value;
+      });
+      regUsn.addEventListener("input", () => {
+        identityUsn.value = regUsn.value;
+      });
+
+      identityEmpId.addEventListener("input", () => {
+        postEmpId.value = identityEmpId.value;
+      });
+      postEmpId.addEventListener("input", () => {
+        identityEmpId.value = postEmpId.value;
+      });
+
+      // Dashboard category filter + live search.
       const filterButtons = document.querySelectorAll(".filter-btn");
-      const searchInput = document.getElementById("notice-search");
-      const cards = document.querySelectorAll(".notice-card");
-      const emptyState = document.getElementById("empty-notices");
-      const counter = document.getElementById("notice-counter");
+      const searchInput = document.getElementById("event-search");
+      const cards = document.querySelectorAll(".event-card");
+      const emptyState = document.getElementById("empty-events");
+      const counter = document.getElementById("event-counter");
       const totalCount = cards.length;
       let activeFilter = "All";
 
@@ -837,7 +1134,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         });
 
         emptyState.classList.toggle("visible", visibleCount === 0);
-        counter.textContent = `Showing ${visibleCount} of ${totalCount} notices • High-Availability Cluster`;
+        counter.textContent = `Showing ${visibleCount} of ${totalCount} events • High-Availability Cluster`;
       }
 
       filterButtons.forEach((btn) => {
@@ -857,21 +1154,39 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 """
 
 
-def render_board(feedback=None, status_code=200):
-    """Render the interactive Campus Notice Board page with current state."""
+def get_payload():
+    """Extract request payload uniformly from JSON or HTML form data."""
+    if request.is_json:
+        return request.get_json(silent=True) or {}
+    return request.form
+
+
+def render_board(
+    feedback=None,
+    status_code=200,
+    active_role="student",
+    identity_name="",
+    identity_usn="",
+    identity_emp_id="",
+):
+    """Render the role-based Campus Notice Board page with current state."""
     pod_name = socket.gethostname()
     with DATA_LOCK:
-        notices_snapshot = list(NOTICES)
+        events_snapshot = list(EVENTS)
         registrations_snapshot = list(REGISTRATIONS)
 
     html = render_template_string(
         HTML_TEMPLATE,
-        notices=notices_snapshot,
+        events=events_snapshot,
         registrations=registrations_snapshot,
-        events=EVENTS,
+        category_meta=CATEGORY_META,
         pod_name=pod_name,
         version=APP_VERSION,
         feedback=feedback,
+        active_role=active_role,
+        identity_name=identity_name,
+        identity_usn=identity_usn,
+        identity_emp_id=identity_emp_id,
     )
     return html, status_code
 
@@ -884,26 +1199,42 @@ def index():
 
 @app.route("/register", methods=["POST"])
 def register():
-    """Handle student event registration and display updated registrations."""
-    payload = request.get_json(silent=True) if request.is_json else request.form
-    student_name = (payload.get("student_name") or "").strip()
+    """Handle Student-only event registration with mandatory Name and USN."""
+    payload = get_payload()
+    role = (payload.get("role") or "student").strip().lower()
+    student_name = (payload.get("student_name") or payload.get("name") or "").strip()
     usn = (payload.get("usn") or "").strip().upper()
-    event = (payload.get("event") or "").strip()
+    event_name = (payload.get("event") or "").strip()
 
-    if not student_name or not usn or not event:
+    if role != "student":
         return render_board(
             feedback={
                 "is_error": True,
-                "message": "Please fill in Student Name, USN, and Event to register.",
+                "message": "Only Students can register for events. Switch to Student mode.",
+            },
+            status_code=403,
+            active_role=role if role in ("student", "teacher") else "student",
+            identity_name=student_name,
+            identity_usn=usn,
+        )
+
+    if not student_name or not usn or not event_name:
+        return render_board(
+            feedback={
+                "is_error": True,
+                "message": "Student registration requires a valid Name, USN, and Event selection.",
             },
             status_code=400,
+            active_role="student",
+            identity_name=student_name,
+            identity_usn=usn,
         )
 
     pod_name = socket.gethostname()
     entry = {
         "student_name": student_name,
         "usn": usn,
-        "event": event,
+        "event": event_name,
         "pod": pod_name,
         "registered_at": datetime.now().strftime("%I:%M %p"),
     }
@@ -914,51 +1245,75 @@ def register():
     return render_board(
         feedback={
             "is_error": False,
-            "message": f"Registered {student_name} ({usn}) for {event} on Pod {pod_name}.",
+            "message": f"Registered {student_name} ({usn}) for '{event_name}' on Pod {pod_name}.",
         },
         status_code=200,
+        active_role="student",
+        identity_name=student_name,
+        identity_usn=usn,
     )
 
 
-@app.route("/add-notice", methods=["POST"])
-def add_notice():
-    """Add a new campus notice to the top of the notice board."""
-    payload = request.get_json(silent=True) if request.is_json else request.form
+@app.route("/add-event", methods=["POST"])
+def add_event():
+    """Handle Teacher-only event posting with mandatory Name and emp_id."""
+    payload = get_payload()
+    role = (payload.get("role") or "teacher").strip().lower()
+    teacher_name = (payload.get("teacher_name") or payload.get("name") or "").strip()
+    emp_id = (payload.get("emp_id") or "").strip().upper()
     title = (payload.get("title") or "").strip()
-    category = (payload.get("category") or "General").strip()
-    message = (payload.get("message") or "").strip()
+    category = (payload.get("category") or "Event").strip()
+    date = (payload.get("date") or "").strip()
+    venue = (payload.get("venue") or "").strip()
+    description = (payload.get("description") or payload.get("message") or "").strip()
 
-    if not title or not message:
+    if role != "teacher":
         return render_board(
             feedback={
                 "is_error": True,
-                "message": "Please provide both a Notice Title and Message.",
+                "message": "Only Teachers can post events. Switch to Teacher mode and provide emp_id.",
+            },
+            status_code=403,
+            active_role="student",
+            identity_name=teacher_name,
+        )
+
+    if not teacher_name or not emp_id or not title or not date or not venue or not description:
+        return render_board(
+            feedback={
+                "is_error": True,
+                "message": "Teacher event posting requires Teacher Name, emp_id, Title, Date, Venue, and Description.",
             },
             status_code=400,
+            active_role="teacher",
+            identity_name=teacher_name,
+            identity_emp_id=emp_id,
         )
 
     if category not in CATEGORY_META:
-        category = "General"
+        category = "Event"
 
-    meta = CATEGORY_META[category]
-    notice = {
+    new_event = {
         "title": title,
         "category": category,
-        "date": datetime.now().strftime("%b %d, %Y"),
-        "status": meta["status"],
-        "status_class": meta["status_class"],
-        "summary": message,
+        "date": date,
+        "venue": venue,
+        "description": description,
+        "posted_by": f"{teacher_name} ({emp_id})",
     }
 
     with DATA_LOCK:
-        NOTICES.insert(0, notice)
+        EVENTS.insert(0, new_event)
 
     return render_board(
         feedback={
             "is_error": False,
-            "message": f"Notice '{title}' published under {category}.",
+            "message": f"Event '{title}' ({category}) published by {teacher_name} ({emp_id}).",
         },
         status_code=200,
+        active_role="teacher",
+        identity_name=teacher_name,
+        identity_emp_id=emp_id,
     )
 
 
